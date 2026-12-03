@@ -1,0 +1,22 @@
+{
+ "version": "2.0.0",
+ "run": "attn_aug_ocsoftmax_s0",
+ "checkpoint": "models/v2/backend.pt",
+ "onnx_fp32": "models/v2/voiceguard_v2_fp32.onnx",
+ "onnx_int8": "models/v2/voiceguard_v2_int8.onnx",
+ "threshold": -0.11733563244342804,
+ "platt": {
+  "a": 10.085020065307617,
+  "b": -2.93646502494812
+ },
+ "wavlm": "microsoft/wavlm-base-plus",
+ "seq_layers": [
+  1,
+  2,
+  3,
+  4
+ ],
+ "sample_rate": 16000,
+ "window_s": 4.0,
+ "hop_s": 2.0
+}

@@ -1,0 +1,8 @@
+features/
+features_v2/
+mlruns/
+results/
+checkpoints/v2/
+assets/
+*.zip
+models/v2/voiceguard_v2_fp32.onnx

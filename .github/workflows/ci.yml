@@ -1,0 +1,26 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {lfs: true}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11", cache: pip}
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libsndfile1
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -r requirements.txt ruff
+      - run: ruff check voiceguard api scripts tests --select E,F,W --ignore E501
+      - run: pytest -q
+  docker:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+        with: {lfs: true}
+      - run: docker build -t voiceguard:ci .
+      - run: |
+          docker run -d -p 8000:8000 --name vg voiceguard:ci
+          for i in $(seq 1 30); do curl -sf localhost:8000/healthz && break; sleep 2; done
+          curl -sf -F file=@assets/examples/real_1_LA_E_9419336.wav localhost:8000/v1/detect

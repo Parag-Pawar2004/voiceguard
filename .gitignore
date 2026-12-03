@@ -1,0 +1,14 @@
+# data and caches (regenerate with scripts/prepare_data.py and scripts/v2_extract.py)
+features/
+features_v2/
+_site/
+node_modules/
+__pycache__/
+.pytest_cache/
+*.pyc
+mlruns/
+# large export, rebuilt by scripts/v2_export.py
+models/v2/voiceguard_v2_fp32.onnx
+results/*.log
+results/v2_*.log
+*.zip

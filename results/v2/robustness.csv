@@ -1,0 +1,7 @@
+,clean,trimmed,mp3_32k,opus_16k,gsm_phone,noise_10dB,In-the-Wild
+v1 LFCC-LCNN,7.2,20.2,71.2,31.2,16.8,45.0,80.46
+WavLM + weighted layers (clean),1.87,16.47,2.33,1.8,2.6,11.2,19.01
+"WavLM layers 0-6 + weighted (aug, OC) [post hoc]",1.4,21.2,2.0,1.6,2.8,4.93,21.61
+"WavLM + attention (clean, BCE)",0.73,10.2,1.0,1.0,2.47,5.67,14.06
+"WavLM + attention (aug, BCE)",0.73,13.07,1.0,0.87,1.87,1.67,17.44
+"WavLM + attention (aug, OC-Softmax) [deployed]",1.4,23.13,1.73,1.13,2.6,2.13,17.61

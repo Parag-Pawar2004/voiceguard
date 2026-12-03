@@ -1,0 +1,8 @@
+# ONNX Runtime serving: no PyTorch needed
+numpy
+scipy
+soundfile
+onnxruntime>=1.17
+fastapi>=0.110
+uvicorn[standard]
+python-multipart

@@ -1,0 +1,6 @@
+system,eval_audio,eval_EER_%,dev_EER_%
+gmm_raw,raw,12.48,6.76
+lcnn_raw,raw,7.48,1.26
+lcnn_raw,trimmed,18.9,
+lcnn_trimmed,trimmed,22.47,12.49
+silence_only,raw,17.44,36.11

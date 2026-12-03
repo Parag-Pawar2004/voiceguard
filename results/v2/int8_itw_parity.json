@@ -1,0 +1,1 @@
+{"n_clips": 600, "pytorch_eer": 20.33, "int8_eer": 21.67, "pytorch_acc_at_threshold": 0.807, "int8_acc_at_threshold": 0.797, "pearson_r": 0.9818}
