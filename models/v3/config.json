@@ -30,5 +30,10 @@
  ],
  "sample_rate": 16000,
  "window_s": 4.0,
- "hop_s": 2.0
+ "hop_s": 2.0,
+ "operating_points": {
+  "balanced": -2.9156,
+  "strict": 0.8534,
+  "paranoid": 3.1947
+ }
 }

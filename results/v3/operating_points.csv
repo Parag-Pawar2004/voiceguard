@@ -1,0 +1,22 @@
+test,mode,threshold,fake accepted %,real flagged %
+eval,balanced,-2.916,23.3,0.0
+eval,strict,0.853,12.1,0.0
+eval,paranoid,3.195,7.6,0.5
+itw_test,balanced,-2.916,1.6,1.6
+itw_test,strict,0.853,0.8,3.8
+itw_test,paranoid,3.195,0.4,9.7
+eval_mp3_32k,balanced,-2.916,17.6,0.0
+eval_mp3_32k,strict,0.853,8.2,0.0
+eval_mp3_32k,paranoid,3.195,4.2,0.2
+eval_opus_16k,balanced,-2.916,16.0,0.0
+eval_opus_16k,strict,0.853,6.8,0.0
+eval_opus_16k,paranoid,3.195,2.8,1.0
+eval_gsm_phone,balanced,-2.916,21.6,0.0
+eval_gsm_phone,strict,0.853,9.6,0.4
+eval_gsm_phone,paranoid,3.195,3.6,1.2
+eval_noise_10dB,balanced,-2.916,25.6,0.2
+eval_noise_10dB,strict,0.853,9.8,2.0
+eval_noise_10dB,paranoid,3.195,2.4,9.8
+eval_trimmed,balanced,-2.916,28.6,0.0
+eval_trimmed,strict,0.853,14.8,2.4
+eval_trimmed,paranoid,3.195,7.8,5.6
