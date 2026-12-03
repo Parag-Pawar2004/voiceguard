@@ -1,0 +1,5 @@
+system,dev_asv,dev_itw,eval,itw_test,eval_mp3_32k,eval_opus_16k,eval_gsm_phone,eval_noise_10dB,eval_trimmed
+v2_deployed,0.1,14.77,0.93,13.99,1.4,1.0,2.6,1.6,26.8
+dual_asv_ens,0.1,10.56,5.13,9.49,5.2,4.6,6.2,12.6,7.6
+dual_full_ens,0.1,0.77,2.26,1.59,1.6,2.2,3.0,4.6,6.4
+seq_full_ens,0.1,0.8,3.39,1.7,3.0,3.0,4.4,7.6,7.0

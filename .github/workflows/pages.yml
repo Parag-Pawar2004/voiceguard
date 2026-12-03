@@ -3,7 +3,7 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: ["web/**", "models/v2/**", "results/v2/**", "assets/examples/**", "scripts/build_site.py", ".github/workflows/pages.yml"]
+    paths: ["web/**", "models/v3/**", "scripts/build_site.py", ".github/workflows/pages.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,8 +19,8 @@ jobs:
         with: {node-version: 20}
       - uses: actions/setup-python@v5
         with: {python-version: "3.11"}
-      - run: npm install --no-save onnxruntime-web@1.31.1
-      - run: python scripts/build_site.py --ort node_modules/onnxruntime-web/dist
+      - run: npm install --no-save onnxruntime-web@1.31.1 coi-serviceworker@0.1.7
+      - run: python scripts/build_site.py --ort node_modules/onnxruntime-web/dist --coi node_modules/coi-serviceworker/coi-serviceworker.min.js
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: {path: _site}

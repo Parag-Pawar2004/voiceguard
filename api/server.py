@@ -1,4 +1,4 @@
-"""VoiceGuard v2 REST + streaming API.
+"""VoiceGuard REST + streaming API (serves the newest exported model, models/v3).
 
   GET  /healthz          liveness + model/runtime info
   POST /v1/detect        multipart audio file (wav/flac/mp3/m4a/ogg/webm...) -> verdict JSON
@@ -30,7 +30,7 @@ from voiceguard.inference import VoiceGuardV2  # noqa: E402
 
 MAX_SECONDS = 60
 RUNTIME = os.environ.get("VG_RUNTIME", "onnx-int8")
-app = FastAPI(title="VoiceGuard v2", version="2.0.0",
+app = FastAPI(title="VoiceGuard", version="3.0.0",
               description="Detects AI-generated (TTS / voice-conversion) speech.")
 _model: VoiceGuardV2 | None = None
 _counters: dict[str, float] = defaultdict(float)

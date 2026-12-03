@@ -1,0 +1,9 @@
+{
+ "eval": 7.65,
+ "eval_mp3_32k": 71.2,
+ "eval_opus_16k": 31.2,
+ "eval_gsm_phone": 16.8,
+ "eval_noise_10dB": 45.0,
+ "eval_trimmed": 20.2,
+ "itw_test": 74.6
+}

@@ -1,51 +1,63 @@
-# Model card: VoiceGuard v2
+# Model card: VoiceGuard v3
 
-**Task:** binary classification of 16 kHz speech as bona fide (real human
-recording) or spoofed (TTS or voice conversion). The input is scored in 4 s
-windows every 2 s.
+**Task.** Binary classification of 16 kHz speech as bona fide (a real human
+recording) or spoofed (text-to-speech or voice conversion). Audio is scored
+in 4 s windows every 2 s, and the window scores are averaged.
 
-**Architecture:** frozen WavLM-Base+ truncated to the CNN encoder plus
-transformer layers 1–4 (37.7M parameters). The mean of layers 1–4 is pooled 2x
-in time and fed to a 2-layer Transformer encoder (d = 128, 4 heads) with
-attentive statistics pooling (0.42M trainable parameters). The output is a
-One-Class Softmax cosine score, mapped to P(real) by Platt scaling.
+**Architecture.**
+- Frozen WavLM-Base+, truncated to the CNN encoder plus transformer layers
+  1–8.
+- Two branches:
+  - Attention branch: mean of layers 1–4, pooled 2x in time, fed to a
+    2-layer Transformer (d = 128) with attentive statistics pooling.
+  - Middle-layer branch: mean and standard deviation of layers 5–8 over
+    time, combined with learned layer weights and fed to an MLP.
+- The two embeddings are concatenated and mapped to one logit.
+- Three seed heads share the encoder, and their logits are averaged.
+- Platt scaling turns the averaged logit into P(real).
 
-**Served artefact:** `models/v2/voiceguard_v2_int8.onnx` (66 MB, dynamic INT8
-on MatMul/Gemm) and `config.json` (threshold −0.117 at the dev EER point,
-Platt a, b).
+**Served artefact.** `models/v3/voiceguard_v3_int8.onnx` (97 MB, dynamic INT8
+on MatMul/Gemm) and `config.json` (threshold −2.916 at the EER point of the
+combined dev set; Platt a = 1.149, b = 2.871).
 
-**Training data:** ASVspoof 2019 LA train subset: all 2,580 bona fide clips +
-2,580 spoofed (430 from each of A01–A06). Each clip has one augmented copy
-(RawBoost 50%, MP3/Opus/AAC/GSM codec 30%, coloured noise at 5–30 dB SNR 20%).
-Model selection used EER on 2,000 dev clips. Run `attn_aug_ocsoftmax_s0`, the
-best of 3 seeds on dev.
+**Training data.**
+- ASVspoof 2019 LA train subset: 2,580 bona fide + 2,580 spoofed clips
+  (attacks A01–A06).
+- One augmented copy of each clip (RawBoost, codec or noise).
+- One copy with leading and trailing silence removed.
+- In-the-Wild clips of 24 public figures (4,295 clips, oversampled 2x).
 
-**Evaluation (EER, 95% bootstrap CI):**
+Model selection used EER on ASVspoof dev (2,000 clips) and on 8 further
+In-the-Wild speakers (1,827 clips).
 
-| Set | n real / fake | EER | ECE |
-|---|---|---|---|
-| ASVspoof 2019 LA eval (A07–A19) | 1,500 / 1,950 | 0.93% (0.6–1.3) | 0.013 |
-| eval, MP3 32 kbps | 500 / 500 | 1.4% (0.4–2.6) | 0.012 |
-| eval, Opus 16 kbps | 500 / 500 | 1.0% (0.4–1.8) | 0.011 |
-| eval, GSM phone | 500 / 500 | 2.6% (1.4–3.8) | 0.022 |
-| eval, 10 dB noise | 500 / 500 | 1.6% (0.8–2.4) | 0.016 |
-| eval, silence trimmed | 500 / 500 | 26.8% (24.2–29.6) | 0.399 |
-| In-the-Wild (public figures) | 2,400 / 2,400 | 18.5% (17.5–19.8) | 0.183 |
+**Evaluation (EER, 95% bootstrap CI).**
 
-**Known failure modes:**
+| Set | n real / fake | EER | Accuracy at threshold | ECE |
+|---|---|---|---|---|
+| In-the-Wild, 22 unseen speakers | 894 / 929 | 1.59% (1.1–2.2) | 98.4% | 0.012 |
+| ASVspoof 2019 LA eval (A07–A19) | 1,500 / 1,950 | 2.26% (1.7–2.7) | 86.8% | 0.135 |
+| eval, MP3 32 kbps | 500 / 500 | 1.6% | 91.2% | 0.091 |
+| eval, Opus 16 kbps | 500 / 500 | 2.2% | 92.0% | 0.081 |
+| eval, GSM phone | 500 / 500 | 3.0% | 89.2% | 0.107 |
+| eval, 10 dB noise | 500 / 500 | 4.6% | 87.1% | 0.127 |
+| eval, silence removed | 500 / 500 | 6.4% | 85.7% | 0.135 |
 
-- Accuracy falls sharply when leading and trailing silence is removed. The
-  model has partly learned a dataset artefact.
-- On real-world audio it is biased towards calling genuine speech fake.
-- Attack A18 is its weakest ASVspoof attack (9.3% EER).
-- INT8 adds about 1.3 points of EER out of domain.
+**Known failure modes.**
+- **Studio TTS slips through at the deployed threshold.** On clean studio
+  audio, unseen attacks score higher than on real-world audio, and 23% of
+  ASVspoof eval spoofs pass as real. A10 is the weakest attack (6% EER).
+- **Calibration holds only on real-world audio.** It is reliable on
+  In-the-Wild but not on ASVspoof.
+- **Modern voice cloners are out of domain.** Zero-shot cloners released
+  after the training data were not tested.
 
-**Intended use:** research, education and a screening signal, used alongside
-other evidence. Not intended for legal or forensic decisions, or for
-automatically penalising people.
+**Intended use.** A screening signal for research, education and
+trust-and-safety triage, used alongside other evidence. Not for legal or
+forensic decisions, or for automatically penalising people.
 
-**Ethical note:** a false "fake" verdict on a real person's voice can do harm.
-Show the calibrated probability and the In-the-Wild caveat, as the demo does.
+**Ethics.** A false "fake" verdict on a real person's voice can do harm.
+Show the probability and the limitations; the app states that results are
+probabilistic.
 
-**Data licences:** ASVspoof 2019 is ODC-By; In-the-Wild is Apache-2.0;
-WavLM-Base+ is MIT.
+**Licences.** ASVspoof 2019: ODC-By. In-the-Wild: Apache-2.0. WavLM-Base+:
+MIT.

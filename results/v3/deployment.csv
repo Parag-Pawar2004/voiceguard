@@ -1,0 +1,4 @@
+runtime,ASVspoof eval EER %,max |dev| vs eval features,In-the-Wild test EER %,median_ms,p95_ms,x_realtime,ASVspoof eval r vs PyTorch,In-the-Wild test r vs PyTorch,size_MB
+"PyTorch, WavLM truncated to 8 layers",1.67,0.0014318227767944336,1.33,274.1,337.4,14.6,,,
+ONNX Runtime FP32,1.67,,1.33,266.2,322.0,15.0,1.0,1.0,275.6
+ONNX Runtime INT8,1.33,,1.33,196.2,228.9,20.4,0.9983,0.9997,97.3

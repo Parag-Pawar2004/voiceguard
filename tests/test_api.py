@@ -5,8 +5,8 @@ import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-MODEL = ROOT / "models/v2/voiceguard_v2_int8.onnx"
-pytestmark = pytest.mark.skipif(not MODEL.exists(), reason="ONNX model not exported")
+MODEL_DIR = ROOT / "models/v3"
+pytestmark = pytest.mark.skipif(not any(MODEL_DIR.glob("voiceguard_v3_int8.onnx*")), reason="ONNX model not exported")
 
 
 @pytest.fixture(scope="module")

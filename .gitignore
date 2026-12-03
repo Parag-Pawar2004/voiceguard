@@ -9,6 +9,7 @@ __pycache__/
 mlruns/
 # large export, rebuilt by scripts/v2_export.py
 models/v2/voiceguard_v2_fp32.onnx
+models/v3/voiceguard_v3_fp32.onnx*
 results/*.log
 results/v2_*.log
 *.zip

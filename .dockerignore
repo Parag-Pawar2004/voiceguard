@@ -5,4 +5,6 @@ results/
 checkpoints/v2/
 assets/
 *.zip
-models/v2/voiceguard_v2_fp32.onnx
+models/v2/
+models/v3/voiceguard_v3_fp32.onnx*
+models/v3/head_*.pt

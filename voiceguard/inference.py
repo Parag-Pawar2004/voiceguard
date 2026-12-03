@@ -26,6 +26,7 @@ from .audio import CLIP_SAMPLES, SR, fix_length
 ROOT = Path(__file__).resolve().parents[1]
 SEQ_LAYERS = (1, 2, 3, 4)
 HOP = SR * 2
+DEFAULT_CFG = ROOT / "models/v3/config.json" if (ROOT / "models/v3/config.json").exists() else ROOT / "models/v2/config.json"
 
 
 @dataclass
@@ -38,6 +39,16 @@ class Result:
     saliency: np.ndarray     # attention weight per frame, normalised to max 1
 
 
+def _model_bytes(path: Path) -> bytes:
+    """Read an ONNX file, or join its .partNN pieces (large models are split for GitHub's 100 MB limit)."""
+    if path.exists():
+        return path.read_bytes()
+    parts = sorted(path.parent.glob(path.name + ".part*"))
+    if not parts:
+        raise FileNotFoundError(path)
+    return b"".join(p.read_bytes() for p in parts)
+
+
 class VoiceGuardV2:
     def __init__(self, run_fn, cfg: dict, runtime: str):
         self._run, self.cfg, self.runtime = run_fn, cfg, runtime
@@ -45,12 +56,15 @@ class VoiceGuardV2:
 
     # ---- constructors ------------------------------------------------------
     @classmethod
-    def torch(cls, cfg_path: Path = ROOT / "models/v2/config.json"):
+    def torch(cls, cfg_path: Path = DEFAULT_CFG):
         import torch
 
-        from .torch_pipeline import build_torch_model
+        from .torch_pipeline import build_torch_model, build_v3
         cfg = json.load(open(cfg_path))
-        model = build_torch_model(ROOT / cfg["checkpoint"])
+        if cfg.get("arch") == "dual_ensemble":
+            model = build_v3([ROOT / p for p in cfg["checkpoints"]])
+        else:
+            model = build_torch_model(ROOT / cfg["checkpoint"])
 
         def run(x: np.ndarray):
             with torch.inference_mode():
@@ -59,13 +73,13 @@ class VoiceGuardV2:
         return cls(run, cfg, "pytorch")
 
     @classmethod
-    def onnx(cls, cfg_path: Path = ROOT / "models/v2/config.json", int8: bool = True, threads: int = 2):
+    def onnx(cls, cfg_path: Path = DEFAULT_CFG, int8: bool = True, threads: int = 2):
         import onnxruntime as ort
         cfg = json.load(open(cfg_path))
         so = ort.SessionOptions()
         so.intra_op_num_threads = threads
         path = ROOT / (cfg["onnx_int8"] if int8 else cfg["onnx_fp32"])
-        sess = ort.InferenceSession(str(path), so, providers=["CPUExecutionProvider"])
+        sess = ort.InferenceSession(_model_bytes(path), so, providers=["CPUExecutionProvider"])
 
         def run(x: np.ndarray):
             s, w = sess.run(None, {"wav": x.astype(np.float32)})

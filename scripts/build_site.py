@@ -1,12 +1,12 @@
-"""Assemble the static GitHub Pages demo into _site/.
+"""Assemble the static GitHub Pages app into _site/.
 
   _site/index.html                  web/index.html
+  _site/coi-serviceworker.min.js    adds COOP/COEP headers so WebAssembly can use threads on Pages
   _site/ort/                        ONNX Runtime Web (WebAssembly build) from npm
-  _site/model/voiceguard_v2_int8.onnx, config.json (+ benchmark numbers)
-  _site/figures/*.png               results/v2 figures
-  _site/examples/*.wav              ASVspoof eval sample clips
+  _site/model/voiceguard_int8.partNN, config.json   the INT8 model in 40 MB parts
 
-Usage: npm install onnxruntime-web@1.31.1 && python scripts/build_site.py --ort node_modules/onnxruntime-web/dist
+Usage: npm install onnxruntime-web@1.31.1 coi-serviceworker@0.1.7
+       python scripts/build_site.py --ort node_modules/onnxruntime-web/dist --coi node_modules/coi-serviceworker/coi-serviceworker.min.js
 """
 from __future__ import annotations
 
@@ -17,31 +17,38 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ORT_FILES = ["ort.wasm.min.js", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm"]
-FIGURES = ["robustness_heatmap.png", "layer_probe.png", "per_attack.png", "reliability.png"]
+PART_BYTES = 40_000_000
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--ort", required=True, help="path to onnxruntime-web/dist")
+    ap.add_argument("--coi", required=True, help="path to coi-serviceworker.min.js")
+    ap.add_argument("--model-dir", default="models/v3")
     ap.add_argument("--out", default="_site")
     args = ap.parse_args()
     out = ROOT / args.out
     shutil.rmtree(out, ignore_errors=True)
-    for d in ("ort", "model", "figures", "examples"):
+    for d in ("ort", "model"):
         (out / d).mkdir(parents=True)
     shutil.copy(ROOT / "web/index.html", out / "index.html")
+    shutil.copy(args.coi, out / "coi-serviceworker.min.js")
     (out / ".nojekyll").touch()
     for f in ORT_FILES:
         shutil.copy(Path(args.ort) / f, out / "ort" / f)
-    shutil.copy(ROOT / "models/v2/voiceguard_v2_int8.onnx", out / "model")
-    cfg = json.load(open(ROOT / "models/v2/config.json"))
-    final = json.load(open(ROOT / "results/v2/final.json"))
-    cfg["benchmarks"] = {k: {"eer": v["eer"], "ci": v["ci95"], "v1": v["lcnn_v1_eer"]} for k, v in final["tests"].items()}
-    json.dump(cfg, open(out / "model/config.json", "w"), indent=1)
-    for f in FIGURES:
-        shutil.copy(ROOT / "results/v2" / f, out / "figures" / f)
-    for f in sorted((ROOT / "assets/examples").glob("*.wav")):
-        shutil.copy(f, out / "examples" / f.name)
+    md = ROOT / args.model_dir
+    cfg = json.load(open(md / "config.json"))
+    src = ROOT / cfg["onnx_int8"]
+    pieces = [src] if src.exists() else sorted(src.parent.glob(src.name + ".part*"))
+    blob = b"".join(p.read_bytes() for p in pieces)
+    parts = []
+    for i in range(0, len(blob), PART_BYTES):
+        name = f"voiceguard_int8.part{i // PART_BYTES:02d}"
+        (out / "model" / name).write_bytes(blob[i:i + PART_BYTES])
+        parts.append(name)
+    web_cfg = {k: cfg[k] for k in ("version", "threshold", "platt", "sample_rate", "window_s", "hop_s")}
+    web_cfg.update({"web_parts": parts, "web_bytes": len(blob)})
+    json.dump(web_cfg, open(out / "model/config.json", "w"), indent=1)
     size = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
     print(f"site built in {out} ({size / 1e6:.1f} MB)")
 

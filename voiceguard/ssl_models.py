@@ -88,3 +88,42 @@ class OCSoftmax(nn.Module):
         s = self.score(e)
         margin = torch.where(y > 0.5, self.m_real - s, s - self.m_fake)
         return F.softplus(self.alpha * margin).mean()
+
+
+class DualBranch(nn.Module):
+    """v3: early-layer attention branch + middle-layer statistics branch.
+
+    The layer probe showed spoofing evidence peaks in WavLM layers 1-3 on
+    ASVspoof but in layers 5-6 on real-world deepfakes. This model reads both:
+      seq  [B, 99, 768]    mean of layers 1-4, 2x time-pooled -> AttnPoolTransformer
+      mid  [B, 4, 1536]    mean+std over time of layers 5-8   -> learned layer weights + MLP
+    The two 128-d embeddings are concatenated and classified (higher = bona fide).
+    """
+
+    def __init__(self, n_mid: int = 4, emb: int = 128):
+        super().__init__()
+        self.seq = AttnPoolTransformer(emb=emb)
+        self.mid_logits = nn.Parameter(torch.zeros(n_mid))
+        self.mid = nn.Sequential(nn.LayerNorm(1536), nn.Dropout(0.2), nn.Linear(1536, 256), nn.GELU(),
+                                 nn.Dropout(0.2), nn.Linear(256, emb))
+        self.head = nn.Sequential(nn.LayerNorm(2 * emb), nn.Dropout(0.2), nn.Linear(2 * emb, 1))
+
+    def forward(self, seq: torch.Tensor, mid: torch.Tensor, return_attn: bool = False):
+        e1, attn = self.seq.embed(seq, return_attn=True)
+        w = torch.softmax(self.mid_logits, 0)
+        e2 = self.mid((w[None, :, None] * mid).sum(1))
+        logit = self.head(torch.cat([e1, e2], -1)).squeeze(1)
+        return (logit, attn) if return_attn else logit
+
+
+class SeqOnly(nn.Module):
+    """Ablation: the attention branch alone (v2 architecture, BCE)."""
+
+    def __init__(self):
+        super().__init__()
+        self.seq = AttnPoolTransformer()
+
+    def forward(self, seq: torch.Tensor, mid: torch.Tensor | None = None, return_attn: bool = False):
+        e, attn = self.seq.embed(seq, return_attn=True)
+        logit = self.seq.out(e).squeeze(1)
+        return (logit, attn) if return_attn else logit
