@@ -26,6 +26,7 @@ from .audio import CLIP_SAMPLES, SR, fix_length
 ROOT = Path(__file__).resolve().parents[1]
 SEQ_LAYERS = (1, 2, 3, 4)
 HOP = SR * 2
+MODES = ("balanced", "strict", "paranoid")
 DEFAULT_CFG = ROOT / "models/v3/config.json" if (ROOT / "models/v3/config.json").exists() else ROOT / "models/v2/config.json"
 
 
@@ -87,6 +88,17 @@ class VoiceGuardV2:
         return cls(run, cfg, f"onnxruntime-{'int8' if int8 else 'fp32'}")
 
     # ---- inference ----------------------------------------------------------
+    def threshold(self, mode: str = "balanced") -> float:
+        """Decision threshold for an operating point (see results/v3/operating_points.csv).
+
+        balanced  equal-error point of the dev set (default)
+        strict    flags ~3% of real dev clips; halves lab fakes accepted (23% -> 12%)
+        paranoid  flags ~8% of real dev clips; lab fakes accepted 23% -> 8%
+        """
+        if mode not in MODES:
+            raise ValueError(f"mode must be one of {MODES}, got {mode!r}")
+        return float(self.cfg.get("operating_points", {}).get(mode, self.cfg["threshold"]))
+
     def calibrate(self, score):
         return 1 / (1 + np.exp(-(self.a * np.asarray(score) + self.b)))
 
@@ -98,7 +110,8 @@ class VoiceGuardV2:
             attn.append(a[0])
         return np.array(scores), np.stack(attn)
 
-    def __call__(self, wav: np.ndarray) -> Result:
+    def __call__(self, wav: np.ndarray, mode: str = "balanced") -> Result:
+        th = self.threshold(mode)
         starts = list(range(0, max(1, len(wav) - CLIP_SAMPLES + 1), HOP))
         windows = np.stack([fix_length(wav, offset=s) for s in starts])
         scores, attn = self.score_windows(windows)
@@ -117,7 +130,7 @@ class VoiceGuardV2:
         sal = np.where(cnt > 0, sal / np.maximum(cnt, 1), 0)
         sal = np.convolve(sal, np.ones(5) / 5, mode="same")   # ~0.2 s smoothing
         sal = sal / (sal.max() + 1e-9)
-        verdict = "real" if score > self.cfg["threshold"] else "fake"
+        verdict = "real" if score > th else "fake"
         wins = [{"start": s / SR, "end": min(s + CLIP_SAMPLES, len(wav)) / SR, "p_real": float(self.calibrate(v))}
                 for s, v in zip(starts, scores)]
         return Result(p, score, verdict, wins, t, sal)

@@ -68,3 +68,20 @@ def test_server_imports_without_torch():
     import sys
     code = "import sys; import api.server; assert 'torch' not in sys.modules, 'torch imported'"
     subprocess.run([sys.executable, "-c", code], cwd=ROOT, check=True)
+
+
+def test_modes_are_ordered(client):
+    """Stricter operating points must use higher thresholds (harder to be called real)."""
+    m = client.get("/healthz").json()["modes"]
+    assert m["balanced"] < m["strict"] < m["paranoid"]
+
+
+def test_detect_with_mode(client):
+    name = "fake_A18_1_LA_E_3052952.wav"
+    with open(ROOT / "assets/examples" / name, "rb") as f:
+        data = f.read()
+    j = client.post("/v1/detect?mode=paranoid", files={"file": (name, data, "audio/wav")}).json()
+    assert j["mode"] == "paranoid" and j["verdict"] == "fake"
+    assert j["threshold"] == client.get("/healthz").json()["modes"]["paranoid"]
+    r = client.post("/v1/detect?mode=loose", files={"file": (name, data, "audio/wav")})
+    assert r.status_code == 422

@@ -2,7 +2,8 @@
 
   GET  /healthz          liveness + model/runtime info
   POST /v1/detect        multipart audio file (wav/flac/mp3/m4a/ogg/webm...) -> verdict JSON
-  WS   /v1/stream        send raw PCM16 mono 16 kHz bytes; every second the server
+                         optional ?mode=balanced|strict|paranoid (operating point)
+  WS   /v1/stream?mode=  send raw PCM16 mono 16 kHz bytes; every second the server
                          scores the latest 4 s and sends {"t": seconds, "p_real": p}
   GET  /metrics          Prometheus text format (requests, errors, latency histogram)
 
@@ -21,12 +22,12 @@ from pathlib import Path
 
 import numpy as np
 import soundfile as sf
-from fastapi import FastAPI, File, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, File, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import PlainTextResponse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from voiceguard.audio import CLIP_SAMPLES, SR  # noqa: E402
-from voiceguard.inference import VoiceGuardV2  # noqa: E402
+from voiceguard.inference import MODES, VoiceGuardV2  # noqa: E402
 
 MAX_SECONDS = 60
 RUNTIME = os.environ.get("VG_RUNTIME", "onnx-int8")
@@ -67,19 +68,27 @@ def decode(data: bytes) -> np.ndarray:
 @app.get("/healthz")
 def healthz():
     m = model()
-    return {"status": "ok", "model_version": m.cfg["version"], "runtime": m.runtime, "run": m.cfg["run"]}
+    return {"status": "ok", "model_version": m.cfg["version"], "runtime": m.runtime, "run": m.cfg["run"],
+            "modes": {k: m.threshold(k) for k in MODES}}
+
+
+def check_mode(mode: str) -> str:
+    if mode not in MODES:
+        raise HTTPException(422, f"mode must be one of {list(MODES)}")
+    return mode
 
 
 @app.post("/v1/detect")
-async def detect(file: UploadFile = File(...)):
+async def detect(file: UploadFile = File(...), mode: str = Query("balanced")):
     t0 = time.perf_counter()
     _counters["requests_total"] += 1
     try:
+        check_mode(mode)
         wav = decode(await file.read())
         if len(wav) < SR // 2:
             raise HTTPException(422, "Audio shorter than 0.5 s.")
         wav = wav[:MAX_SECONDS * SR]
-        r = model()(wav)
+        r = model()(wav, mode=mode)
     except HTTPException:
         _counters["errors_total"] += 1
         raise
@@ -90,15 +99,19 @@ async def detect(file: UploadFile = File(...)):
             _hist[b] += 1
     step = max(1, len(r.saliency) // 100)
     return {"p_real": round(r.p_real, 4), "verdict": r.verdict, "score": round(r.score, 4),
-            "threshold": model().cfg["threshold"], "duration_s": round(len(wav) / SR, 2),
+            "mode": mode, "threshold": model().threshold(mode), "duration_s": round(len(wav) / SR, 2),
             "windows": r.windows,
             "saliency": {"t": r.saliency_t[::step].round(2).tolist(), "w": r.saliency[::step].round(3).tolist()},
             "latency_ms": round(ms, 1), "model_version": model().cfg["version"], "runtime": model().runtime}
 
 
 @app.websocket("/v1/stream")
-async def stream(ws: WebSocket):
+async def stream(ws: WebSocket, mode: str = "balanced"):
     """Sliding-window live scoring: 4 s window, re-scored every 1 s of new audio."""
+    if mode not in MODES:
+        await ws.close(code=1008)
+        return
+    th = model().threshold(mode)
     await ws.accept()
     buf = np.zeros(0, dtype=np.float32)
     received, last = 0, 0
@@ -114,7 +127,7 @@ async def stream(ws: WebSocket):
                                              else np.tile(buf, CLIP_SAMPLES // len(buf) + 1)[None, :CLIP_SAMPLES])
                 p = float(model().calibrate(s[0]))
                 await ws.send_json({"t": round(received / SR, 2), "p_real": round(p, 4),
-                                    "verdict": "real" if s[0] > model().cfg["threshold"] else "fake"})
+                                    "verdict": "real" if s[0] > th else "fake"})
     except WebSocketDisconnect:
         return
 

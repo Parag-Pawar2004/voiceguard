@@ -46,7 +46,7 @@ def main() -> None:
         name = f"voiceguard_int8.part{i // PART_BYTES:02d}"
         (out / "model" / name).write_bytes(blob[i:i + PART_BYTES])
         parts.append(name)
-    web_cfg = {k: cfg[k] for k in ("version", "threshold", "platt", "sample_rate", "window_s", "hop_s")}
+    web_cfg = {k: cfg[k] for k in ("version", "threshold", "operating_points", "platt", "sample_rate", "window_s", "hop_s")}
     web_cfg.update({"web_parts": parts, "web_bytes": len(blob)})
     json.dump(web_cfg, open(out / "model/config.json", "w"), indent=1)
     size = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())

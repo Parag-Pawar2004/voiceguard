@@ -34,14 +34,14 @@ def to_mono_16k(sr: int, audio: np.ndarray) -> np.ndarray:
     return x
 
 
-def analyse(audio):
+def analyse(audio, mode="balanced"):
     if audio is None:
         raise gr.Error("Upload or record a voice clip first.")
     wav = to_mono_16k(*audio)[:60 * SR]
     if len(wav) < SR // 2:
         raise gr.Error("Please use at least 1 second of speech.")
     t0 = time.perf_counter()
-    r = MODEL(wav)
+    r = MODEL(wav, mode=mode.lower())
     ms = 1000 * (time.perf_counter() - t0)
     real = r.verdict == "real"
     conf = abs(r.p_real - 0.5) * 2
@@ -82,12 +82,14 @@ with gr.Blocks(title="VoiceGuard: AI voice deepfake detection") as demo:
     with gr.Row():
         with gr.Column():
             audio_in = gr.Audio(sources=["upload", "microphone"], type="numpy", label="Voice clip")
+            mode_in = gr.Radio(["Balanced", "Strict", "Paranoid"], value="Balanced", label="Sensitivity",
+                               info="Stricter modes catch more fakes but flag more real voices (~3% / ~8%).")
             btn = gr.Button("Analyse", variant="primary")
         with gr.Column():
             label_out = gr.Label(label="Verdict", num_top_classes=2)
             md_out = gr.Markdown()
     plot_out = gr.Plot(label="Explanation")
-    btn.click(analyse, [audio_in], [label_out, plot_out, md_out])
+    btn.click(analyse, [audio_in, mode_in], [label_out, plot_out, md_out])
 
 if __name__ == "__main__":
     demo.launch(theme=theme)

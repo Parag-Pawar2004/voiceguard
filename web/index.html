@@ -60,6 +60,12 @@
   .status .led { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 8px var(--warn); flex: none; }
   .status.ready .led { background: var(--real); box-shadow: 0 0 8px var(--real); }
   .status.err .led { background: var(--fake); box-shadow: 0 0 8px var(--fake); }
+  .mode { margin-top: 18px; }
+  .mode .lbl { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 3px; gap: 3px; }
+  .seg button { font: inherit; font-size: 13px; font-weight: 600; color: var(--ink2); background: transparent; border: 0; border-radius: 7px; padding: 7px 0; cursor: pointer; }
+  .seg button:hover { color: var(--ink); }
+  .seg button.on { background: var(--panel2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line2); }
   .progress { height: 3px; background: var(--line); border-radius: 2px; overflow: hidden; margin-top: 8px; }
   .progress div { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent2), #a78bfa); transition: width .2s; }
   .placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; min-height: 300px; color: var(--muted); }
@@ -134,6 +140,14 @@
         <div class="meta" id="fmeta"></div>
         <audio id="player" controls></audio>
       </div>
+      <div class="mode">
+        <div class="lbl"><span>Sensitivity</span><span id="mode-hint">Equal error on both sides</span></div>
+        <div class="seg" id="seg">
+          <button data-mode="balanced" class="on">Balanced</button>
+          <button data-mode="strict">Strict</button>
+          <button data-mode="paranoid">Paranoid</button>
+        </div>
+      </div>
       <div class="status" id="status"><span class="led"></span><span id="status-text">Loading detection model…</span></div>
       <div class="progress"><div id="bar"></div></div>
     </section>
@@ -183,7 +197,9 @@
 <script>
 const SR = 16000, WIN = 64000, HOP = 32000, MAX_S = 60;
 const $ = id => document.getElementById(id);
-let session = null, cfg = null, busy = false;
+let session = null, cfg = null, busy = false, mode = "balanced", last = null;
+const HINTS = { balanced: "Equal error on both sides", strict: "Catches more fakes, ~3% real flagged", paranoid: "Catches most fakes, ~8% real flagged" };
+const thr = () => (cfg.operating_points && cfg.operating_points[mode]) ?? cfg.threshold;
 
 function status(msg, state, frac) {
   $("status-text").textContent = msg;
@@ -257,15 +273,16 @@ async function analyse(ab, url, name) {
     }
     const ms = performance.now() - t0;
     const score = scores.reduce((a, b) => a + b, 0) / scores.length;
-    render(wav, starts, scores, attns, score, ms);
+    last = [wav, starts, scores, attns, score, ms];
+    render(...last);
     status(`Done · analysed locally in ${(ms / 1000).toFixed(1)} s`, "ready", 1);
-    window.vgLast = { score, p: calib(score), verdict: score > cfg.threshold ? "real" : "fake", ms, windows: starts.length };
+    window.vgLast = { score, p: calib(score), verdict: score > thr() ? "real" : "fake", mode, ms, windows: starts.length };
   } catch (e) { status("Could not analyse this audio: " + e.message, "err"); console.error(e); }
   finally { busy = false; }
 }
 
 function render(wav, starts, scores, attns, score, ms) {
-  const p = calib(score), real = score > cfg.threshold, conf = Math.abs(p - 0.5) * 2;
+  const p = calib(score), real = score > thr(), conf = Math.abs(p - 0.5) * 2;
   $("placeholder").style.display = "none"; $("result").style.display = "block";
   const ring = $("ring"); ring.style.setProperty("--p", (100 * p).toFixed(1)); ring.style.setProperty("--c", real ? "var(--real)" : "var(--fake)");
   $("pct").textContent = p >= 0.995 ? ">99%" : p < 0.005 ? "<1%" : Math.round(100 * p) + "%";
@@ -307,11 +324,17 @@ function drawTimeline(wav, starts, scores, attns) {
     g.moveTo(px + .5, mid - hi / peak * amp * .9); g.lineTo(px + .5, mid - lo / peak * amp * .9); }
   g.stroke();
   const dur = wav.length / SR;
-  starts.forEach((st, k) => { const real = scores[k] > cfg.threshold;
+  starts.forEach((st, k) => { const real = scores[k] > thr();
     const x0 = st / SR / dur * w, x1 = Math.min(st + WIN, wav.length) / SR / dur * w;
     g.fillStyle = real ? "#34d399" : "#f87171"; g.globalAlpha = .9;
     g.fillRect(x0 + 1, h - 14, Math.max(3, x1 - x0 - 2), 6); g.globalAlpha = 1; });
 }
+
+$("seg").querySelectorAll("button").forEach(b => b.onclick = () => {
+  mode = b.dataset.mode; $("mode-hint").textContent = HINTS[mode];
+  $("seg").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+  if (last) render(...last);
+});
 
 const drop = $("drop");
 ["dragenter", "dragover"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add("over"); }));
