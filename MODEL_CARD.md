@@ -45,7 +45,10 @@ In-the-Wild speakers (1,827 clips).
 **Known failure modes.**
 - **Studio TTS slips through at the deployed threshold.** On clean studio
   audio, unseen attacks score higher than on real-world audio, and 23% of
-  ASVspoof eval spoofs pass as real. A10 is the weakest attack (6% EER).
+  ASVspoof eval spoofs pass as real. The strict and paranoid modes (thresholds
+  0.853 and 3.195, chosen on dev to flag ~3% / ~8% of real dev clips) cut this
+  to 12.1% / 7.6%, at 3.8% / 9.7% real In-the-Wild clips flagged.
+  A10 is the weakest attack (6% EER, still 78% accepted in paranoid mode).
 - **Calibration holds only on real-world audio.** It is reliable on
   In-the-Wild but not on ASVspoof.
 - **Modern voice cloners are out of domain.** Zero-shot cloners released

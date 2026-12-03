@@ -75,16 +75,35 @@ sets: ASVspoof dev plus 8 separate In-the-Wild speakers.
   eval (2.3% vs 0.9%) and in noise. Part of v2's lead came from the silence
   shortcut, which v3 no longer uses.
 - **One threshold does not fit studio TTS.** Scores on clean studio audio sit
-  higher than on real-world audio. At the deployed threshold, set on the
+  higher than on real-world audio. At the default threshold, set on the
   combined dev set, 23% of unseen ASVspoof attacks are accepted as real, while
-  In-the-Wild errors stay balanced (1.6% / 1.6%). The weakest attack is A10
-  (6% EER). The app is tuned for real-world audio.
+  In-the-Wild errors stay balanced (1.6% / 1.6%). Stricter
+  [sensitivity modes](#sensitivity-modes) cut this to 12% or 8%.
+- **A10 is the real gap.** Tacotron 2 + WaveRNN fakes (A10) are accepted 99%
+  of the time at the default threshold and 78% even in paranoid mode, although
+  their EER is only 6%: they score like real speech, not just slightly above
+  the threshold. See `results/v3/per_attack.csv`.
 - **In-the-Wild test is speaker-disjoint, not source-disjoint.** Test clips
   come from the same collection as the training clips. Modern zero-shot
   voice cloners (2024 and later) remain out of domain.
 - **CPU-only training.** WavLM is frozen, data are stratified subsets, and
   the ensemble has 3 seeds.
 - **Not a forensic tool.** Use the output as one signal among others.
+
+### Sensitivity modes
+
+The default threshold balances errors on the dev set. Two stricter thresholds
+are also chosen on dev data only, by the share of real dev clips each may flag
+(`scripts/v3_operating_points.py`). Test results:
+
+| Mode | Lab fakes accepted (ASVspoof eval) | Real voices flagged (unseen In-the-Wild speakers) |
+|---|---|---|
+| Balanced (default) | 23.3% | 1.6% |
+| Strict | 12.1% | 3.8% |
+| Paranoid | 7.6% | 9.7% |
+
+Pick a mode in the web app, with `?mode=strict` on the API, or
+`model(wav, mode="strict")` in Python.
 
 ### Deployment
 
@@ -126,9 +145,10 @@ pip install -r requirements.txt
 python app.py                                    # local UI on :7860
 uvicorn api.server:app --port 8000               # REST + streaming API
 curl -F file=@clip.mp3 localhost:8000/v1/detect  # -> {"p_real": ..., "verdict": ..., "windows": [...], ...}
+curl -F file=@clip.mp3 "localhost:8000/v1/detect?mode=strict"   # balanced | strict | paranoid
 python scripts/stream_client.py clip.wav         # live verdict every second over WebSocket
 docker build -t voiceguard . && docker run -p 8000:8000 voiceguard
-pytest -q                                        # 22 tests
+pytest -q                                        # 24 tests
 ```
 
 ## Reproduce
@@ -143,6 +163,7 @@ python scripts/v2_manifest.py && python scripts/v2_extract.py --sets train dev e
 python scripts/v3_manifest.py                                                  # speaker split + new sets
 python scripts/v2_extract.py --sets itw_rest train_trim --seq-layers 1 2 3 4
 ./scripts/v3_run.sh && python scripts/v3_export.py                             # v3 train, evaluate, export
+python scripts/v3_operating_points.py                                          # per-attack table, sensitivity modes
 ```
 
 ## Repo layout
@@ -150,12 +171,29 @@ python scripts/v2_extract.py --sets itw_rest train_trim --seq-layers 1 2 3 4
 ```
 voiceguard/   audio.py  features.py  augment.py  ssl_models.py (DualBranch, attention, OC-Softmax)
               torch_pipeline.py (exported graphs)  inference.py (ONNX/PyTorch runtime)  metrics.py  model.py (v1)
-scripts/      v3_manifest  v3_train  v3_evaluate  v3_export  build_site  (+ v2 and v1 scripts)
+scripts/      v3_manifest  v3_train  v3_evaluate  v3_operating_points  v3_export  build_site  (+ v2 and v1 scripts)
 api/          server.py          web/   index.html (the live app)          app.py   local Gradio UI
 models/v3/    config.json  voiceguard_v3_int8.onnx  head_{0,1,2}.pt
-results/v3/   comparison, grid, ensembles, deployment tables and figures      MODEL_CARD.md
+results/v3/   comparison, grid, ensembles, per-attack, operating-point tables and figures      MODEL_CARD.md
 docs/         v1_README.md  v2_README.md (earlier versions, including the layer-probing study)
 ```
+
+## Roadmap
+
+- [x] Per-attack error breakdown and dev-derived sensitivity modes
+- [ ] **A10 hard-negative mining.** Add Tacotron-style neural-vocoder fakes
+      (from a public TTS model, never ASVspoof eval) to training and check
+      that A10 acceptance drops without hurting In-the-Wild.
+- [ ] **Source-disjoint test.** Evaluate on a second real-world collection
+      (e.g. MLAAD or ASVspoof 5) so the test does not share a source with training.
+- [ ] **Modern zero-shot cloners.** Build a small test set from 2024+ open
+      voice-cloning models and report EER on it.
+- [ ] **Fine-tune the top WavLM layers** (LoRA) on a GPU instead of keeping the
+      encoder frozen.
+- [ ] **Smaller browser model.** Distil the 3-head ensemble into one head and
+      try 4-bit weights to get the web download under 50 MB.
+- [ ] **Segment-level output.** Return a fake/real timeline for long or
+      partly-edited recordings, not just one verdict.
 
 ## References
 
