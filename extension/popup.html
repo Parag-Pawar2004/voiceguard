@@ -1,0 +1,12 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>VoiceGuard</title>
+<style>
+  body{width:300px;margin:0;padding:16px;background:#0b0f17;color:#e6edf7;font:14px/1.5 system-ui,sans-serif}
+  h1{font-size:15px;margin:0 0 12px} .v{font-size:22px;font-weight:700;margin:4px 0} .m{color:#a9b6c9;font-size:13px;min-height:20px}
+  canvas{width:100%;height:56px;margin:12px 0;background:#121a28;border-radius:8px} .note{color:#8a99ae;font-size:12px;margin:12px 0 0}
+  button{width:100%;padding:10px;border:0;border-radius:8px;background:#22d3ee;color:#06232a;font:600 14px system-ui;cursor:pointer}
+  button.on{background:#334155;color:#e6edf7} button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+</style>
+<h1>VoiceGuard</h1><div class="v" id="v">Not running</div><div class="m" id="m">Checks the speech playing in this tab.</div>
+<canvas id="c" width="536" height="112" aria-label="Probability of real speech over the last minute"></canvas>
+<button id="b">Check this tab</button><p class="note">Audio stays on this device. Results are estimates, not proof.</p>
+<script src="popup.js"></script></html>

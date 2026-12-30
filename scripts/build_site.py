@@ -24,7 +24,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--ort", required=True, help="path to onnxruntime-web/dist")
     ap.add_argument("--coi", required=True, help="path to coi-serviceworker.min.js")
-    ap.add_argument("--model-dir", default="models/v3")
+    ap.add_argument("--model-dir", default="models/v4")
     ap.add_argument("--out", default="_site")
     args = ap.parse_args()
     out = ROOT / args.out
@@ -38,7 +38,7 @@ def main() -> None:
         shutil.copy(Path(args.ort) / f, out / "ort" / f)
     md = ROOT / args.model_dir
     cfg = json.load(open(md / "config.json"))
-    src = ROOT / cfg["onnx_int8"]
+    src = ROOT / cfg["onnx"]
     pieces = [src] if src.exists() else sorted(src.parent.glob(src.name + ".part*"))
     blob = b"".join(p.read_bytes() for p in pieces)
     parts = []
@@ -46,7 +46,7 @@ def main() -> None:
         name = f"voiceguard_int8.part{i // PART_BYTES:02d}"
         (out / "model" / name).write_bytes(blob[i:i + PART_BYTES])
         parts.append(name)
-    web_cfg = {k: cfg[k] for k in ("version", "threshold", "operating_points", "platt", "sample_rate", "window_s", "hop_s")}
+    web_cfg = {k: cfg[k] for k in ("version", "threshold", "operating_points", "platt", "frame_platt", "review_band", "localisation", "sample_rate")}
     web_cfg.update({"web_parts": parts, "web_bytes": len(blob)})
     json.dump(web_cfg, open(out / "model/config.json", "w"), indent=1)
     size = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
