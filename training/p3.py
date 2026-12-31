@@ -61,7 +61,7 @@ def dfadd():
             for b in pf.iter_batches(256):
                 for r in b.to_pylist():
                     k+=1; u=r['audio'].get('path') or str(k); lab=str(r.get('label','')).lower(); s=json.dumps({a:str(v)[:60] for a,v in r.items() if a!='audio'})
-                    isb='bona' in s.lower() or 'bona' in str(u).lower()
+                    isb=lab=='real' or 'bona' in s.lower() or 'bona' in str(u).lower()   # DFADD labels real VCTK clips 'real'
                     if isb: continue                     # VCTK bona fide is left out: ASVspoof eval bona fide is VCTK too
                     if h(f+str(k))<0.27: yield r['audio']['bytes'],dict(id=f'dfadd/{f}/{k}/{u}',label=0,attack='dfadd_'+re.sub(r'[^A-Za-z0-9]','',s)[:40],speaker='vctk',src='dfadd_train',split='train' if h(str(k))>0.03 else 'val'),0.35,None
             os.remove(p); log(f)
