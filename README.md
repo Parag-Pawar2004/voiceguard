@@ -4,6 +4,11 @@
 [![ci](https://github.com/Parag-Pawar2004/voiceguard/actions/workflows/ci.yml/badge.svg)](https://github.com/Parag-Pawar2004/voiceguard/actions/workflows/ci.yml)
 [![pages](https://github.com/Parag-Pawar2004/voiceguard/actions/workflows/pages.yml/badge.svg)](https://github.com/Parag-Pawar2004/voiceguard/actions/workflows/pages.yml)
 
+> **Active development: VoiceGuard v4.** A larger model and a wider evaluation are in progress on the
+> [`v4` branch](https://github.com/Parag-Pawar2004/voiceguard/tree/v4). Interim results, known issues and what
+> is left are in its [status page](https://github.com/Parag-Pawar2004/voiceguard/blob/v4/docs/v4_status.md).
+> The live app and the results below are v3.
+
 **Try it: https://parag-pawar2004.github.io/voiceguard/**. Upload or record a voice
 clip. The INT8 model runs entirely in your browser (ONNX Runtime Web, multi-threaded
 WebAssembly), so no audio is uploaded.
